@@ -1,9 +1,9 @@
 {
   "name": "fb-workspace",
   "productName": "FB Workspace",
-  "version": "0.15.310",
+  "version": "0.15.311",
   "releaseDate": "2026-12-25",
-  "releaseNote": "Синяя Log in нажимается настоящим кликом мыши, а не только из страницы.",
+  "releaseNote": "После Back to Facebook вход завершается, мобильный режим выключается и очередь переходит к следующему профилю.",
   "description": "Local isolated browser profiles for macOS",
   "author": "FB Workspace",
   "private": true,

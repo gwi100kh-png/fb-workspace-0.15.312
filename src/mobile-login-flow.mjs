@@ -39,8 +39,13 @@ export const mobileLoginProbeScript = `(() => {
     if (codeInput && find(/^continue$/i)) return { kind: 'code' };
     return { kind: 'waiting', reason: '2fa-loading' };
   }
-  // Done (feed or main page)
-  if (location.hostname.endsWith('facebook.com') && !/(login|checkpoint|two_step|two_factor)/i.test(location.pathname) && document.querySelector('[role="navigation"],a[aria-label="Facebook"]') && !visible(password)) {
+  // Logged-in home. The mobile feed often has no role=navigation, so the
+  // home address without a Log in button is enough after Back to Facebook.
+  const onAuth = /\/(login|checkpoint|two_step|two_factor|recover|confirmemail)/i.test(location.pathname);
+  const home = location.pathname === '/' || /^\/(?:home|index)\.php$/i.test(location.pathname);
+  const feed = document.querySelector('[role="feed"],[role="article"],[role="navigation"],[aria-label="Facebook"],[aria-label="Create a post"]');
+  const composer = /what['’]s on your mind|create story|что у вас нового|создать истори/i.test(text);
+  if (location.hostname.endsWith('facebook.com') && !onAuth && !visible(password) && (feed || composer || (home && !find(/^(?:log in|login|войти)$/i)))) {
     return { kind: 'done' };
   }
   return { kind: 'waiting' };
