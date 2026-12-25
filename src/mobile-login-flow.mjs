@@ -20,17 +20,26 @@ export const mobileLoginProbeScript = `(() => {
     return { kind: 'captcha' };
   }
   // Save login info
-  if (/save your login info/i.test(text) && find(/^save$/i)) {
+  if (/save your login info|сохранить данные для входа/i.test(text) && find(/^(?:save|сохранить)$/i)) {
     return { kind: 'save-login' };
   }
   // Meta took steps to protect your account
-  if (/meta took steps to protect your account|suspicious activity on your facebook account/i.test(text) && find(/back to facebook/i)) {
+  if (/meta took steps to protect your account|suspicious activity on your facebook account|защитить ваш аккаунт/i.test(text) && find(/back to facebook|вернуться на facebook|назад в facebook/i)) {
     return { kind: 'back-to-facebook' };
   }
-  // Standard login form
-  const email = document.querySelector('input[name="email"],input[id="email"],input[autocomplete="username"],input[placeholder*="mobile" i],input[placeholder*="email" i],input[placeholder*="phone" i]');
-  const password = document.querySelector('input[name="pass"],input[id="pass"],input[type="password"],input[autocomplete="current-password"]');
-  if (email && password && visible(email) && visible(password) && find(/^(log in|login|войти)$/i)) {
+  // Login form. English uses placeholder "Mobile number or email" and
+  // "Log in". Russian uses "Мобильный телефон или эл. адрес" and "Войти",
+  // often without name=email, so any visible field next to the password counts.
+  const hint = e => ((e.placeholder || '') + ' ' + (e.getAttribute('aria-label') || '') + ' ' + (e.name || '') + ' ' + (e.id || '')).toLowerCase();
+  const inputs = [...document.querySelectorAll('input,[role="textbox"]')].filter(e => visible(e) && e.type !== 'hidden' && e.type !== 'checkbox' && e.type !== 'radio');
+  const password = inputs.find(e => e.type === 'password' || /pass|парол/.test(hint(e)));
+  const email = inputs.find(e => e !== password && !/search|поиск/.test(hint(e)));
+  const loginRe = /^(?:log in|login|войти)$/i;
+  const loginButton = find(loginRe) || [...document.querySelectorAll('div,a,span')].find(e => {
+    const r = e.getBoundingClientRect();
+    return r.width > 120 && r.height > 28 && r.height < 90 && loginRe.test(label(e));
+  });
+  if (email && password && loginButton) {
     return { kind: 'login' };
   }
   // 2FA code page
@@ -54,9 +63,9 @@ export const mobileLoginProbeScript = `(() => {
 export function mobileLoginClickScript(target) {
   const patterns = {
     login: '^(?:log in|login|войти)$',
-    continue: '^continue$',
-    save: '^save$',
-    back: 'back to facebook'
+    continue: '^(?:continue|продолжить)$',
+    save: '^(?:save|сохранить)$',
+    back: 'back to facebook|вернуться на facebook|назад в facebook'
   };
   if (!Object.hasOwn(patterns, target)) throw Error('Unknown mobile login action');
   return `(() => {
@@ -65,7 +74,11 @@ export function mobileLoginClickScript(target) {
     const buttons = [...document.querySelectorAll('button,[role="button"],input[type="submit"]')];
     let el = buttons.find(e => e.getClientRects().length && re.test(label(e)));
     if (!el && ${JSON.stringify(target)} === 'login') {
-      el = document.querySelector('button[name="login"],#loginbutton button,button#loginbutton,[data-sigil*="login"]');
+      const wide = [...document.querySelectorAll('div,a,span')].filter(e => {
+        const r = e.getBoundingClientRect();
+        return r.width > 120 && r.height > 28 && r.height < 90 && re.test(label(e));
+      }).sort((a, b) => b.getBoundingClientRect().width - a.getBoundingClientRect().width)[0];
+      el = wide || document.querySelector('button[name="login"],#loginbutton button,button#loginbutton,[data-sigil*="login"]');
     }
     if (!el || el.disabled || el.getAttribute('aria-disabled') === 'true') return false;
     const pass = document.querySelector('input[name="pass"],input[id="pass"],input[type="password"]');
@@ -122,10 +135,13 @@ export function mobileLoginFillScript(login, password) {
       el.blur();
       return true;
     }
-    const email = document.querySelector('input[name="email"],input[id="email"],input[autocomplete="username"],input[placeholder*="mobile" i],input[placeholder*="email" i],input[placeholder*="phone" i]');
-    const pass = document.querySelector('input[name="pass"],input[id="pass"],input[type="password"],input[autocomplete="current-password"]');
-    const ok1 = fill(email, ${JSON.stringify(login)});
-    const ok2 = fill(pass, ${JSON.stringify(password)});
+    const email = document.querySelector('input[name="email"],input[id="email"],input[autocomplete="username"],input[placeholder*="mobile" i],input[placeholder*="email" i],input[placeholder*="phone" i],input[placeholder*="телефон" i],input[placeholder*="адрес" i],input[aria-label*="телефон" i],input[aria-label*="адрес" i],input[aria-label*="email" i],input[aria-label*="mobile" i]');
+    const pass = document.querySelector('input[name="pass"],input[id="pass"],input[type="password"],input[autocomplete="current-password"],input[placeholder*="парол" i],input[aria-label*="парол" i],input[aria-label*="password" i]');
+    const inputs = [...document.querySelectorAll('input,[role="textbox"]')].filter(e => e.getClientRects().length && e.type !== 'hidden' && e.type !== 'checkbox' && e.type !== 'radio');
+    const passwordField = pass && pass.getClientRects().length ? pass : inputs.find(e => e.type === 'password' || /pass|парол/i.test((e.placeholder || '') + (e.getAttribute('aria-label') || '') + (e.name || '')));
+    const emailField = email && email.getClientRects().length ? email : inputs.find(e => e !== passwordField);
+    const ok1 = fill(emailField, ${JSON.stringify(login)});
+    const ok2 = fill(passwordField, ${JSON.stringify(password)});
     return ok1 && ok2;
   })()`;
 }

@@ -1,9 +1,9 @@
 {
   "name": "fb-workspace",
   "productName": "FB Workspace",
-  "version": "0.15.311",
+  "version": "0.15.312",
   "releaseDate": "2026-12-25",
-  "releaseNote": "После Back to Facebook вход завершается, мобильный режим выключается и очередь переходит к следующему профилю.",
+  "releaseNote": "Мобильный вход заполняет русскую форму: поля телефона и пароля и синюю кнопку Войти.",
   "description": "Local isolated browser profiles for macOS",
   "author": "FB Workspace",
   "private": true,
